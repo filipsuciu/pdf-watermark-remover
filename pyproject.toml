@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pdf-watermark-remover"
+version = "0.1.0"
+description = "Remove Acrobat-style, explicitly tagged watermarks from local PDFs."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["pikepdf>=9,<11", "tkinterdnd2>=0.4.3"]
+
+[project.optional-dependencies]
+appimage = ["pyinstaller>=6", "Pillow>=10"]
+
+[project.scripts]
+pdf-watermark-remover = "pdf_watermark_remover.cli:main"
+pdf-watermark-remover-gui = "pdf_watermark_remover.gui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  linux-x86_64:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[appimage]" pytest
+      - name: Run tests
+        run: python -m pytest
+      - name: Build AppImage and desktop bundle
+        run: |
+          ./scripts/build_appimage.sh
+          cp LICENSE build/appimage/pyinstaller-dist/PDFWatermarkRemover/LICENSE
+          tar -C build/appimage/pyinstaller-dist \
+            -czf dist/PDFWatermarkRemover-linux-x86_64.tar.gz \
+            PDFWatermarkRemover
+      - name: Build standalone CLI executable
+        run: |
+          python -m PyInstaller \
+            --noconfirm \
+            --clean \
+            --onefile \
+            --console \
+            --name pdf-watermark-remover \
+            --distpath dist/cli \
+            --workpath build/cli-work \
+            --specpath build/cli-spec \
+            --paths src \
+            --collect-all pikepdf \
+            scripts/cli_entry.py
+          mkdir -p dist/cli-payload
+          mv dist/cli/pdf-watermark-remover \
+            dist/cli-payload/pdf-watermark-remover-linux-x86_64
+          cp LICENSE dist/cli-payload/
+          tar -C dist/cli-payload \
+            -czf dist/pdf-watermark-remover-cli-linux-x86_64.tar.gz \
+            pdf-watermark-remover-linux-x86_64 LICENSE
+      - name: Create checksums
+        run: |
+          cd dist
+          sha256sum \
+            PDFWatermarkRemover-x86_64.AppImage \
+            PDFWatermarkRemover-linux-x86_64.tar.gz \
+            pdf-watermark-remover-cli-linux-x86_64.tar.gz \
+            > SHA256SUMS
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          assets=(
+            dist/PDFWatermarkRemover-x86_64.AppImage
+            dist/PDFWatermarkRemover-linux-x86_64.tar.gz
+            dist/pdf-watermark-remover-cli-linux-x86_64.tar.gz
+            dist/SHA256SUMS
+          )
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --generate-notes \
+              --verify-tag
+          fi
